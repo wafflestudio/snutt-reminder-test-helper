@@ -1,0 +1,258 @@
+openapi: 3.0.3
+info:
+  title: SNUTT Timetable API Contracts
+  description: API contracts for SNUTT timetable operations used by the CLI tool
+  version: 1.0.0
+
+servers:
+  - url: '{api_base_url}'
+    description: SNUTT API server
+    variables:
+      api_base_url:
+        default: https://snutt-api-dev.wafflestudio.com
+
+security:
+  - ApiKeyAuth: []
+  - AccessTokenAuth: []
+
+paths:
+  /v1/timetables:
+    get:
+      summary: Get user's timetables for a semester
+      parameters:
+        - name: semester
+          in: query
+          required: true
+          schema:
+            type: string
+            example: "2024-1"
+        - name: user_id
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of timetables
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Timetable'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: No timetables found
+
+    post:
+      summary: Create a new timetable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  example: "Representative Timetable"
+                semester:
+                  type: string
+                  example: "2024-1"
+                is_representative:
+                  type: boolean
+                  default: true
+              required:
+                - title
+                - semester
+      responses:
+        '201':
+          description: Timetable created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Timetable'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/timetables/{timetable_id}/lectures:
+    post:
+      summary: Add a lecture to timetable
+      parameters:
+        - name: timetable_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  example: "Test Lecture"
+                day_of_week:
+                  type: integer
+                  minimum: 0
+                  maximum: 6
+                  example: 1
+                start_time:
+                  type: integer
+                  minimum: 0
+                  maximum: 1439
+                  example: 540
+                  description: "Minutes from midnight"
+                duration:
+                  type: integer
+                  minimum: 5
+                  maximum: 480
+                  example: 60
+                  description: "Duration in minutes"
+                instructor:
+                  type: string
+                  example: "Test Instructor"
+                location:
+                  type: string
+                  example: "Test Location"
+              required:
+                - title
+                - day_of_week
+                - start_time
+                - duration
+      responses:
+        '201':
+          description: Lecture added successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Lecture'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Time conflict with existing lecture
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-access-apikey
+    AccessTokenAuth:
+      type: apiKey
+      in: header
+      name: x-access-token
+
+  schemas:
+    Timetable:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "timetable_123"
+        title:
+          type: string
+          example: "Representative Timetable"
+        semester:
+          type: string
+          example: "2024-1"
+        is_representative:
+          type: boolean
+          example: true
+        user_id:
+          type: string
+          example: "user_456"
+        lectures:
+          type: array
+          items:
+            $ref: '#/components/schemas/Lecture'
+      required:
+        - id
+        - title
+        - semester
+        - user_id
+
+    Lecture:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "lecture_789"
+        timetable_id:
+          type: string
+          example: "timetable_123"
+        title:
+          type: string
+          example: "Test Lecture"
+        day_of_week:
+          type: integer
+          minimum: 0
+          maximum: 6
+          example: 1
+        start_time:
+          type: integer
+          minimum: 0
+          maximum: 1439
+          example: 540
+        duration:
+          type: integer
+          minimum: 5
+          maximum: 480
+          example: 60
+        end_time:
+          type: integer
+          minimum: 5
+          maximum: 1435
+          example: 600
+        instructor:
+          type: string
+          example: "Test Instructor"
+        location:
+          type: string
+          example: "Test Location"
+      required:
+        - id
+        - timetable_id
+        - title
+        - day_of_week
+        - start_time
+        - duration
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          example: "Invalid request"
+        message:
+          type: string
+          example: "Detailed error description"
+        code:
+          type: integer
+          example: 400
+
+  responses:
+    BadRequest:
+      description: Invalid request parameters
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    Unauthorized:
+      description: Authentication required or invalid credentials
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

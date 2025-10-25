@@ -1,0 +1,192 @@
+openapi: 3.0.3
+info:
+  title: SNUTT Reminder API Contracts
+  description: API contracts for SNUTT reminder operations used by the CLI tool
+  version: 1.0.0
+
+servers:
+  - url: '{api_base_url}'
+    description: SNUTT API server
+    variables:
+      api_base_url:
+        default: https://snutt-api-dev.wafflestudio.com
+
+security:
+  - ApiKeyAuth: []
+  - AccessTokenAuth: []
+
+paths:
+  /v1/reminders:
+    post:
+      summary: Create a new reminder for a lecture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lecture_id:
+                  type: string
+                  example: "lecture_789"
+                reminder_day:
+                  type: integer
+                  minimum: 0
+                  maximum: 6
+                  example: 1
+                  description: "Day of week (0=Monday, 6=Sunday)"
+                reminder_time:
+                  type: integer
+                  minimum: 0
+                  maximum: 1439
+                  example: 530
+                  description: "Reminder time in minutes from midnight"
+                notification_type:
+                  type: string
+                  enum: ["FCM_PUSH"]
+                  example: "FCM_PUSH"
+                message:
+                  type: string
+                  example: "Test Lecture starts in 10 minutes"
+              required:
+                - lecture_id
+                - reminder_day
+                - reminder_time
+                - notification_type
+                - message
+      responses:
+        '201':
+          description: Reminder created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reminder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Lecture not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v1/reminders/{reminder_id}:
+    get:
+      summary: Get reminder details
+      parameters:
+        - name: reminder_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Reminder details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reminder'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Reminder not found
+
+    delete:
+      summary: Cancel a reminder
+      parameters:
+        - name: reminder_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Reminder cancelled successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Reminder not found
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-access-apikey
+    AccessTokenAuth:
+      type: apiKey
+      in: header
+      name: x-access-token
+
+  schemas:
+    Reminder:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "reminder_456"
+        lecture_id:
+          type: string
+          example: "lecture_789"
+        reminder_day:
+          type: integer
+          minimum: 0
+          maximum: 6
+          example: 1
+        reminder_time:
+          type: integer
+          minimum: 0
+          maximum: 1439
+          example: 530
+        notification_type:
+          type: string
+          enum: ["FCM_PUSH"]
+          example: "FCM_PUSH"
+        message:
+          type: string
+          example: "Test Lecture starts in 10 minutes"
+        is_active:
+          type: boolean
+          example: true
+        created_at:
+          type: string
+          format: date-time
+          example: "2025-09-27T10:30:00Z"
+      required:
+        - id
+        - lecture_id
+        - reminder_day
+        - reminder_time
+        - notification_type
+        - message
+        - is_active
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          example: "Invalid request"
+        message:
+          type: string
+          example: "Detailed error description"
+        code:
+          type: integer
+          example: 400
+
+  responses:
+    BadRequest:
+      description: Invalid request parameters
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    Unauthorized:
+      description: Authentication required or invalid credentials
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
