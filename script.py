@@ -102,15 +102,60 @@ def load_configuration() -> Dict[str, Any]:
     config['lecture_name'] = f"Test Lecture {current_time.strftime('%m%d_%H%M%S')}"
     print(f"Auto-generated lecture name: {config['lecture_name']}")
 
-    # Get notification minutes
-    try:
-        notification_input = input("Notification time in minutes from now (e.g., 30): ").strip()
-        config['notification_minutes'] = int(notification_input)
-        if config['notification_minutes'] <= 0:
-            print("ERROR: Notification minutes must be positive")
+    # Get notification time (relative or absolute)
+    print("\nNotification time options:")
+    print("1. Relative time - minutes from now (e.g., 30)")
+    print("2. Absolute time - specific day and time")
+    time_option = input("Choose option (1 or 2): ").strip()
+
+    if time_option == "1":
+        # Relative time input
+        try:
+            notification_input = input("Notification time in minutes from now (e.g., 30): ").strip()
+            config['notification_minutes'] = int(notification_input)
+            if config['notification_minutes'] <= 0:
+                print("ERROR: Notification minutes must be positive")
+                sys.exit(1)
+            config['time_input_mode'] = 'relative'
+        except ValueError:
+            print("ERROR: Notification minutes must be a valid number")
             sys.exit(1)
-    except ValueError:
-        print("ERROR: Notification minutes must be a valid number")
+    elif time_option == "2":
+        # Absolute time input
+        print("\nDay of week options:")
+        print("1. Monday")
+        print("2. Tuesday")
+        print("3. Wednesday")
+        print("4. Thursday")
+        print("5. Friday")
+        print("6. Saturday")
+        print("7. Sunday")
+
+        try:
+            day_choice = input("Choose day (1-7): ").strip()
+            day_num = int(day_choice)
+            if day_num < 1 or day_num > 7:
+                print("ERROR: Please choose a number between 1-7")
+                sys.exit(1)
+            config['target_day'] = day_num - 1  # Convert to 0-6 format (Monday=0)
+
+            time_input = input("Enter time in HH:MM format (e.g., 14:30): ").strip()
+            try:
+                hour, minute = map(int, time_input.split(':'))
+                if hour < 0 or hour > 23 or minute < 0 or minute > 59:
+                    print("ERROR: Invalid time format. Use HH:MM (00:00-23:59)")
+                    sys.exit(1)
+                config['target_hour'] = hour
+                config['target_minute'] = minute
+                config['time_input_mode'] = 'absolute'
+            except ValueError:
+                print("ERROR: Invalid time format. Use HH:MM (e.g., 14:30)")
+                sys.exit(1)
+        except ValueError:
+            print("ERROR: Please enter a valid number for day")
+            sys.exit(1)
+    else:
+        print("ERROR: Please choose 1 for relative or 2 for absolute time")
         sys.exit(1)
 
     # Get time offset
@@ -158,8 +203,25 @@ def calculate_lecture_time(config: Dict[str, Any]) -> Dict[str, Any]:
     kst = tz.gettz('Asia/Seoul')
     now = datetime.now(kst)
 
-    # Calculate notification time (now + notification_minutes)
-    notification_time = now + timedelta(minutes=config['notification_minutes'])
+    if config['time_input_mode'] == 'relative':
+        # Calculate notification time (now + notification_minutes)
+        notification_time = now + timedelta(minutes=config['notification_minutes'])
+    else:  # absolute mode
+        # Calculate notification time from absolute day and time
+        target_day = config['target_day']
+        target_hour = config['target_hour']
+        target_minute = config['target_minute']
+
+        # Calculate days until target day
+        current_day = now.weekday()
+        days_until_target = (target_day - current_day) % 7
+
+        # If target is today but time has passed, schedule for next week
+        target_time_today = now.replace(hour=target_hour, minute=target_minute, second=0, microsecond=0)
+        if days_until_target == 0 and target_time_today <= now:
+            days_until_target = 7
+
+        notification_time = now.replace(hour=target_hour, minute=target_minute, second=0, microsecond=0) + timedelta(days=days_until_target)
 
     # Calculate lecture start time (notification_time - time_offset_minutes)
     lecture_start_time = notification_time - timedelta(minutes=config['time_offset_minutes'])
